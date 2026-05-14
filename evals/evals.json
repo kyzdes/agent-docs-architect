@@ -1,0 +1,26 @@
+{
+  "skill_name": "agent-docs-architect",
+  "evals": [
+    {
+      "id": 0,
+      "name": "init-discovery-decomposition-manaurum",
+      "prompt": "У меня большой проект ManAurum в /Users/viacheslavkuznetsov/Desktop/Projects/manaurum. Это multi-tenant виртуальный десктоп в браузере — backend на FastAPI, фронт на Next.js, отдельный app-builder-v2, SDK для разработчиков апп, агентный runtime с tools. Агенты постоянно теряются в коде, грузят не те файлы, тратят токены впустую. Помоги: пройди по проекту, предложи декомпозицию по доменам и покажи мне draft Discovery report + proposed Decomposition. Полные доки пока не пиши — сначала хочу свериться по структуре. Сохрани оба отчёта в файлы discovery.md и decomposition.md в текущей рабочей папке.",
+      "expected_output": "Two files: discovery.md (tech stack, directory shape, entry points, existing agent context, monorepo signals) and decomposition.md (table of proposed domains with name/root/responsibility, plus cross-cutting concerns). 6–12 domains. Identifies backend/app/agent/, app-builder-v2, SDK as distinct domains. Calls out the existing context-map-manaurum/ folder.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "init-full-small-project",
+      "prompt": "В /tmp/sample-saas-app у меня небольшой SaaS проект (backend Express + React frontend + Postgres). Хочу полный init: сделай ему agent-docs/ со всеми доменами, distributed CLAUDE.md в подпапках, и допиши в root CLAUDE.md стандартную stanza с правилами навигации. Используй maintenance policy A (только инструкции, без hooks).",
+      "expected_output": "agent-docs/ folder with MAP.md, cross-cutting.md, domains/*.md, _meta/last-verified.json and _meta/domain-paths.json. Per-domain CLAUDE.md files in domain roots. Updated root CLAUDE.md with the navigation stanza. All docs in English, each domain doc 80–200 lines, gotchas section present, neighbors section present.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "audit-stale-docs",
+      "prompt": "У меня в /tmp/audit-fixture/ лежит проект с уже сгенерированным agent-docs/, где Last-verified датирован 2026-01-15 (4 месяца назад). В коде с тех пор было ~20 коммитов, в том числе изменения публичного API в домене auth. Запусти audit — расскажи какие домены устарели и какие команды запустить чтобы обновить. Не правь сами доки.",
+      "expected_output": "Audit report listing each domain with staleness flag (definitely stale / likely stale / fresh) based on commit count and whether listed entry points were modified. Concrete recommendation: 'run /agent-docs-architect update <domain1> <domain2>'. Auth domain should be flagged as definitely stale because of API changes. No files in agent-docs/ should be modified.",
+      "files": []
+    }
+  ]
+}

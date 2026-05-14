@@ -1,0 +1,5 @@
+# Skill workspace artifacts (eval runs)
+agent-docs-architect-workspace/
+__pycache__/
+*.pyc
+.DS_Store
