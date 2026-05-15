@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-docs-architect — layered docs for big codebases</title>
+<meta name="description" content="A Claude Code skill that decomposes complex codebases into agent-readable docs with a CI gate that keeps them fresh.">
+<meta name="theme-color" content="#0b0b0d">
+
+<meta property="og:title" content="agent-docs-architect">
+<meta property="og:description" content="Decompose complex codebases into layered, agent-readable docs. Three policies, parallel subagents, CI gate that keeps docs fresh.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kyzdes.github.io/agent-docs-architect/">
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0b0d'/%3E%3Cpath d='M6 9h20M6 16h14M6 23h17' stroke='%23d4a157' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --bg-elev: #131318;
+    --bg-code: #161620;
+    --fg: #e8e8ea;
+    --fg-muted: #8a8a92;
+    --fg-dim: #5a5a62;
+    --border: #2a2a32;
+    --accent: #d4a157;
+    --accent-dim: #8a6a3a;
+    --green: #6ed29a;
+    --red: #e07070;
+    --amber: #e8b85c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { background: var(--bg); color: var(--fg); }
+
+  body {
+    margin: 0;
+    font: 16px/1.62 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); transition: border-color .15s; }
+  a:hover { border-bottom-color: var(--accent); }
+
+  code, pre, .mono { font-family: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace; }
+  code { background: var(--bg-code); padding: 1px 6px; border-radius: 4px; font-size: 0.88em; color: #f0d8a8; }
+  pre {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-size: 13.5px;
+    line-height: 1.6;
+    margin: 18px 0;
+  }
+  pre code { background: transparent; padding: 0; color: var(--fg); font-size: inherit; }
+
+  .container {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Header */
+  header.site {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: saturate(160%) blur(8px);
+    -webkit-backdrop-filter: saturate(160%) blur(8px);
+  }
+  header.site .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  header.site .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  header.site .brand svg { width: 24px; height: 24px; flex: none; }
+  header.site nav { display: flex; gap: 22px; font-size: 14.5px; color: var(--fg-muted); }
+  header.site nav a { color: inherit; border: none; }
+  header.site nav a:hover { color: var(--fg); }
+
+  /* Hero */
+  .hero { padding: 96px 0 72px; }
+  .eyebrow {
+    display: inline-block;
+    font: 600 11.5px/1 ui-monospace, monospace;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 7px 11px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 999px;
+    margin-bottom: 28px;
+  }
+  h1.hero-title {
+    font-size: clamp(36px, 6.5vw, 56px);
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    margin: 0 0 22px;
+    font-weight: 700;
+  }
+  h1.hero-title .accent { color: var(--accent); }
+  .hero-sub {
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+    max-width: 620px;
+    margin: 0 0 36px;
+  }
+  .cta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font: 500 14.5px/1 inherit;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background .12s, border-color .12s, transform .12s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #1a140a;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: #e8b86d; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--fg);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--fg-muted); }
+  .btn { border-bottom: 1px solid transparent !important; }
+
+  /* Sections */
+  section { padding: 64px 0; border-top: 1px solid var(--border); }
+  section h2 {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+    margin: 0 0 14px;
+    font-family: ui-monospace, monospace;
+  }
+  section h3 {
+    font-size: clamp(24px, 3.6vw, 32px);
+    line-height: 1.18;
+    letter-spacing: -0.015em;
+    margin: 0 0 24px;
+    font-weight: 700;
+  }
+  section p { color: color-mix(in srgb, var(--fg) 85%, transparent); margin: 0 0 14px; }
+  section p.lead { font-size: 18px; line-height: 1.6; }
+
+  /* Problem list */
+  .problem-list {
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .problem-list li {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 18px 0;
+    border-top: 1px solid var(--border);
+  }
+  .problem-list li:first-child { border-top: none; padding-top: 0; }
+  .problem-list .n {
+    flex: none;
+    font: 600 13px/1.5 ui-monospace, monospace;
+    color: var(--accent);
+    width: 28px;
+  }
+  .problem-list .body strong { color: var(--fg); font-weight: 600; }
+  .problem-list .body p { margin: 4px 0 0; font-size: 15.5px; color: var(--fg-muted); }
+
+  /* Tree diagram */
+  .tree {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px 20px;
+    margin: 32px 0 12px;
+    overflow-x: auto;
+  }
+  .tree pre {
+    margin: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1.75;
+  }
+  .tree .label { color: var(--accent); }
+  .tree .new { color: var(--green); }
+  .tree .patch { color: var(--amber); }
+  .tree .note { color: var(--fg-dim); }
+
+  /* Sample doc */
+  .sample {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 22px 16px;
+    margin: 24px 0;
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .sample .h { color: var(--accent); font-weight: 600; }
+  .sample .h2 { color: var(--fg); font-weight: 600; margin-top: 14px; display: block; }
+  .sample .meta { color: var(--fg-dim); }
+  .sample table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  .sample th, .sample td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+  .sample th { color: var(--fg-muted); font-weight: 500; }
+
+  /* Policies */
+  .policies { display: grid; gap: 16px; margin-top: 28px; }
+  .policy {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    background: var(--bg-elev);
+    position: relative;
+  }
+  .policy.default {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    background: color-mix(in srgb, var(--accent) 4%, var(--bg-elev));
+  }
+  .policy .tag {
+    position: absolute;
+    top: -10px;
+    right: 16px;
+    background: var(--accent);
+    color: #1a140a;
+    font: 600 10.5px/1 ui-monospace, monospace;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border-radius: 999px;
+  }
+  .policy h4 { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.005em; }
+  .policy .coverage { font: 600 12.5px/1 ui-monospace, monospace; color: var(--fg-muted); margin-bottom: 12px; }
+  .policy .coverage .pct { color: var(--green); }
+  .policy p { margin: 0; color: var(--fg-muted); font-size: 14.5px; line-height: 1.55; }
+
+  /* Subagent diagram */
+  .subagent-fig {
+    margin: 30px 0;
+    padding: 24px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .subagent-fig svg { width: 100%; height: auto; display: block; }
+  .stat-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 18px;
+    font-size: 14px;
+  }
+  .stat { padding: 12px 14px; background: color-mix(in srgb, var(--bg-code) 65%, transparent); border-radius: 8px; }
+  .stat .label { display: block; color: var(--fg-dim); font: 500 11px/1 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; }
+  .stat .value { color: var(--fg); font-weight: 600; }
+
+  /* Install block */
+  .install {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin: 24px 0;
+    font-family: ui-monospace, monospace;
+    font-size: 13.5px;
+    position: relative;
+    overflow-x: auto;
+  }
+  .install .prompt { color: var(--fg-dim); user-select: none; }
+  .install .cmd { color: var(--fg); }
+  .install .comment { color: var(--fg-dim); }
+
+  /* FAQ */
+  .faq { margin-top: 24px; }
+  .faq details {
+    border-top: 1px solid var(--border);
+    padding: 18px 0;
+  }
+  .faq details:last-of-type { border-bottom: 1px solid var(--border); }
+  .faq summary {
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    color: var(--fg);
+  }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after {
+    content: "+";
+    font: 400 22px/1 ui-monospace, monospace;
+    color: var(--fg-muted);
+    transition: transform .2s;
+  }
+  .faq details[open] summary::after { content: "−"; }
+  .faq details p { margin: 12px 0 0; color: var(--fg-muted); font-size: 15.5px; }
+
+  /* Footer */
+  footer.site {
+    border-top: 1px solid var(--border);
+    padding: 36px 0 60px;
+    color: var(--fg-dim);
+    font-size: 14px;
+  }
+  footer.site .row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  footer.site a { color: var(--fg-muted); border-color: var(--border); }
+  footer.site a:hover { color: var(--fg); }
+
+  /* Responsive */
+  @media (max-width: 560px) {
+    .hero { padding: 64px 0 48px; }
+    section { padding: 48px 0; }
+    .stat-row { grid-template-columns: 1fr; }
+    header.site nav a:not(.gh) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="container row">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="6" fill="#0b0b0d"/>
+        <path d="M6 9h20M6 16h14M6 23h17" stroke="#d4a157" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <span>agent-docs-architect</span>
+    </div>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#solution">Solution</a>
+      <a href="#sustain">Sustain</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/kyzdes/agent-docs-architect">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow">Claude Code skill · MIT</div>
+      <h1 class="hero-title">
+        Big repos. <span class="accent">Lost agents.</span><br>
+        Fix the docs, not the model.
+      </h1>
+      <p class="hero-sub">
+        <code>agent-docs-architect</code> decomposes a complex codebase into layered,
+        agent-readable docs — a top-level map, per-domain deep docs, and per-folder
+        <code>CLAUDE.md</code> hints — and installs a CI gate so the docs do not rot.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#install">Install</a>
+        <a class="btn btn-ghost" href="https://github.com/kyzdes/agent-docs-architect">View on GitHub →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section id="problem">
+    <div class="container">
+      <h2>The problem</h2>
+      <h3>An agent in a big repo has three bad options.</h3>
+      <p class="lead">
+        Load the whole context-map and burn the budget on irrelevant lines.
+        Load nothing and hallucinate. Grep, find the wrong file, "fix" something that wasn't broken.
+        Vector RAG sounds tempting until you remember the code changes hourly and the index goes stale.
+      </p>
+      <ul class="problem-list">
+        <li>
+          <div class="n">01</div>
+          <div class="body">
+            <strong>Token-bomb</strong>
+            <p>A single context-map for an 80-service backend is ~2k lines. Loading it on every turn is wasteful; loading on no turn is worse.</p>
+          </div>
+        </li>
+        <li>
+          <div class="n">02</div>
+          <div class="body">
+            <strong>Wrong slice</strong>
+            <p>Grep matches a similar name in the wrong domain. Agent confidently edits the v1 codepath while v2 ships next week.</p>
+          </div>
+        </li>
+        <li>
+          <div class="n">03</div>
+          <div class="body">
+            <strong>Stale RAG</strong>
+            <p>Embedding-based retrieval works for static docs. Source code shifts faster than you can reindex, and "semantically similar" code is often the trap.</p>
+          </div>
+        </li>
+        <li>
+          <div class="n">04</div>
+          <div class="body">
+            <strong>Docs that rot</strong>
+            <p>Even good agent docs go stale by week six. Instructions in <code>CLAUDE.md</code> catch ~60%. The rest needs enforcement.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SOLUTION -->
+  <section id="solution">
+    <div class="container">
+      <h2>The solution</h2>
+      <h3>Three layers. Read top to bottom, stop at the answer.</h3>
+      <p class="lead">
+        The agent reads <code>MAP.md</code> first (≈100 lines), then the one domain doc relevant to its task
+        (80–200 lines), and stops. The per-folder <code>CLAUDE.md</code> auto-loads when Claude Code enters that folder —
+        no need to even visit the map.
+      </p>
+
+      <div class="tree">
+<pre><span class="label">your-project/</span>
+├── <span class="patch">CLAUDE.md</span>                          <span class="note"># patched: navigation stanza + escape hatch</span>
+├── <span class="new">agent-docs/</span>
+│   ├── <span class="new">MAP.md</span>                         <span class="note"># ~100 lines: domain table + nav rules</span>
+│   ├── <span class="new">cross-cutting.md</span>               <span class="note"># auth, deploy, request flow, AI usage</span>
+│   ├── <span class="new">domains/</span>
+│   │   ├── <span class="new">auth.md</span>                    <span class="note"># 80–200 lines: entry points, files, gotchas, neighbors</span>
+│   │   ├── <span class="new">api-server.md</span>
+│   │   └── <span class="note">... (one per domain)</span>
+│   └── <span class="new">_meta/</span>
+│       ├── <span class="new">conventions.md</span>             <span class="note"># project-wide rules</span>
+│       ├── <span class="new">last-verified.json</span>         <span class="note"># per-domain &#123;date, sha&#125;</span>
+│       └── <span class="new">domain-paths.json</span>          <span class="note"># domain → root path mapping</span>
+├── <span class="new">backend/&lt;area&gt;/CLAUDE.md</span>           <span class="note"># ~20-line local rules + pointer</span>
+├── <span class="new">scripts/check_agent_docs_freshness.py</span>
+└── <span class="new">.github/workflows/agent-docs-gate.yml</span>
+</pre>
+      </div>
+
+      <p style="margin-top:18px;color:var(--fg-muted);font-size:14.5px">
+        Existing <code>context-map-*/</code> folders are detected and preserved — they capture project memory
+        (decisions, known issues), this skill captures navigation. Both coexist.
+      </p>
+    </div>
+  </section>
+
+  <!-- SAMPLE -->
+  <section>
+    <div class="container">
+      <h2>What a domain doc looks like</h2>
+      <h3>Predictable structure. Tables, not prose.</h3>
+      <p>
+        Every domain doc has the same shape. <em>When to read me</em> at the top is the single
+        most load-bearing line — it lets an agent decide in one paragraph whether to keep reading.
+      </p>
+
+      <div class="sample">
+<span class="h"># Domain: agent-runtime</span>
+
+<span class="meta">**Last verified**: 2026-05-14 @ b514c7b9
+**Root**: `backend/app/agent/`</span>
+
+<span class="h2">## When to read me</span>
+Read this when you're working in <code>backend/app/agent/</code>, touching the OS Assistant's tool loop,
+adding a new agent config preset, or debugging a stuck <code>awaiting_frontend_tool</code> turn. Skip if
+you're only adding a new <em>agent tool</em> for an existing app — that goes in <code>agent-tools.md</code>.
+
+<span class="h2">## Entry points</span>
+<table>
+<thead><tr><th>File</th><th>Symbol</th><th>What it does</th></tr></thead>
+<tr><td><code>runtime.py</code></td><td><code>AgentRuntime(config)</code></td><td>ReAct loop. <code>.run_turn()</code> / <code>.resume_turn()</code></td></tr>
+<tr><td><code>decorator.py</code></td><td><code>@agent_tool</code></td><td>Tool registration decorator</td></tr>
+<tr><td><code>dispatcher.py</code></td><td><code>dispatch()</code></td><td>Validate → invoke → truncate. Backend tools only.</td></tr>
+</table>
+
+<span class="h2">## Gotchas</span>
+<span class="meta">- Frontend-layer tools <strong>never</strong> reach the dispatcher. They pause the loop.
+- Skill matching is by <em>description</em> only. A great body with a vague description gets skipped.
+- <code>finalize</code> is special-cased before dispatch. Don't wrap it.</span>
+      </div>
+
+      <p style="color:var(--fg-muted);font-size:14.5px;margin-top:18px">
+        Full template lives in
+        <a href="https://github.com/kyzdes/agent-docs-architect/blob/main/references/domain-doc-template.md">references/domain-doc-template.md</a>.
+      </p>
+    </div>
+  </section>
+
+  <!-- SUSTAIN -->
+  <section id="sustain">
+    <div class="container">
+      <h2>Won't drift</h2>
+      <h3>Instructions catch ~60%. The CI gate catches the rest.</h3>
+      <p class="lead">
+        Three policies stack. Policy C is the default — a zero-dependency Python script that fails any
+        commit or PR where domain code changed without the matching doc update. Escape hatch:
+        <code>[skip-agent-docs]</code> in a commit message, for trivial changes.
+      </p>
+
+      <div class="policies">
+
+        <div class="policy">
+          <h4>Policy A — Instructions</h4>
+          <div class="coverage">Coverage: <span class="pct" style="color:var(--amber)">~50–70%</span></div>
+          <p>
+            Root + per-folder <code>CLAUDE.md</code> rules. Catches the careful agent. Always installed.
+          </p>
+        </div>
+
+        <div class="policy">
+          <h4>Policy B — Stop-hook reminder</h4>
+          <div class="coverage">Coverage: <span class="pct" style="color:var(--amber)">+~20%</span></div>
+          <p>
+            <code>PostToolUse</code> records touched paths. <code>Stop</code> prints
+            <em>"Touched: auth, apps. Run /agent-docs-architect update auth apps."</em> Optional.
+          </p>
+        </div>
+
+        <div class="policy default">
+          <span class="tag">default</span>
+          <h4>Policy C — CI / pre-commit gate</h4>
+          <div class="coverage">Coverage: <span class="pct">≥99%</span></div>
+          <p>
+            <code>scripts/check_agent_docs_freshness.py</code> fails commit/merge if domain code changed
+            without matching doc update. Pre-commit hook locally + GitHub Action gate before merge.
+            The only layer the agent physically cannot bypass.
+          </p>
+        </div>
+
+      </div>
+
+      <p style="margin-top:28px;color:var(--fg-muted);font-size:14.5px">
+        Periodic <code>/agent-docs-architect audit</code> catches drift the gate let through — when the
+        escape hatch was overused or someone bypassed hooks manually. Three layers + audit ≈ 99% durable.
+      </p>
+    </div>
+  </section>
+
+  <!-- SUBAGENTS -->
+  <section>
+    <div class="container">
+      <h2>Phase 3 in parallel</h2>
+      <h3>18 domains, one turn, ten minutes.</h3>
+      <p>
+        Writing 18 domain docs serially burns an hour and a half of context. Each domain is independent —
+        own code root, own template, only Neighbors cross-references. So the lead Claude dispatches one
+        writer subagent per domain in a single turn, then runs a deterministic linter on the outputs.
+      </p>
+
+      <div class="subagent-fig">
+        <svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lead Claude dispatches 18 subagents in parallel, then runs a linter">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#d4a157"/>
+            </marker>
+          </defs>
+
+          <!-- lead -->
+          <rect x="20" y="100" width="120" height="44" rx="8" fill="#1a1a22" stroke="#d4a157" stroke-width="1.5"/>
+          <text x="80" y="124" fill="#d4a157" font-family="ui-monospace,monospace" font-size="13" font-weight="600" text-anchor="middle">lead Claude</text>
+          <text x="80" y="138" fill="#8a8a92" font-family="ui-monospace,monospace" font-size="10" text-anchor="middle">Phase 1 + 2</text>
+
+          <!-- fan-out arrows -->
+          <g stroke="#d4a157" stroke-width="1" fill="none" opacity="0.7">
+            <path d="M 145 116 C 220 30, 280 30, 340 36" marker-end="url(#ar)"/>
+            <path d="M 145 119 C 220 70, 280 70, 340 74" marker-end="url(#ar)"/>
+            <path d="M 145 122 C 220 105, 280 105, 340 112" marker-end="url(#ar)"/>
+            <path d="M 145 125 C 220 145, 280 145, 340 150" marker-end="url(#ar)"/>
+            <path d="M 145 128 C 220 185, 280 185, 340 188" marker-end="url(#ar)"/>
+          </g>
+
+          <!-- subagents -->
+          <g font-family="ui-monospace,monospace" font-size="11">
+            <rect x="345" y="22"  width="140" height="28" rx="6" fill="#131318" stroke="#2a2a32"/>
+            <text x="358" y="40" fill="#e8e8ea">subagent: auth</text>
+
+            <rect x="345" y="60"  width="140" height="28" rx="6" fill="#131318" stroke="#2a2a32"/>
+            <text x="358" y="78" fill="#e8e8ea">subagent: api-server</text>
+
+            <rect x="345" y="98"  width="140" height="28" rx="6" fill="#131318" stroke="#2a2a32"/>
+            <text x="358" y="116" fill="#e8e8ea">subagent: agent-runtime</text>
+
+            <rect x="345" y="136" width="140" height="28" rx="6" fill="#131318" stroke="#2a2a32"/>
+            <text x="358" y="154" fill="#e8e8ea">subagent: app-builder-v2</text>
+
+            <rect x="345" y="174" width="140" height="28" rx="6" fill="#131318" stroke="#2a2a32"/>
+            <text x="358" y="192" fill="#8a8a92" font-style="italic">... × 18 total</text>
+          </g>
+
+          <!-- fan-in arrows -->
+          <g stroke="#5eb89a" stroke-width="1" fill="none" opacity="0.7">
+            <path d="M 485 36  C 540 36,  555 100, 575 110" marker-end="url(#ar)"/>
+            <path d="M 485 74  C 540 74,  555 108, 575 114" marker-end="url(#ar)"/>
+            <path d="M 485 112 C 540 112, 555 116, 575 118" marker-end="url(#ar)"/>
+            <path d="M 485 150 C 540 150, 555 124, 575 122" marker-end="url(#ar)"/>
+          </g>
+
+          <!-- linter -->
+          <rect x="580" y="100" width="120" height="44" rx="8" fill="#1a1a22" stroke="#5eb89a" stroke-width="1.5"/>
+          <text x="640" y="124" fill="#5eb89a" font-family="ui-monospace,monospace" font-size="13" font-weight="600" text-anchor="middle">lint_docs.py</text>
+          <text x="640" y="138" fill="#8a8a92" font-family="ui-monospace,monospace" font-size="10" text-anchor="middle">tech-lead pass</text>
+        </svg>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat">
+          <span class="label">Serial · 18 domains</span>
+          <span class="value">~60–120 min · ~ one giant context</span>
+        </div>
+        <div class="stat">
+          <span class="label">Parallel + linter</span>
+          <span class="value" style="color:var(--green)">~5–15 min · 18 isolated contexts</span>
+        </div>
+      </div>
+
+      <p style="margin-top:24px;color:var(--fg-muted);font-size:14.5px">
+        The linter checks required headers, banned phrases (<code>robust</code>, <code>elegant</code>,
+        <code>seamlessly</code>, <code>production-grade</code>), bidirectional Neighbors, and table column
+        conformance. The lead handles judgment calls; the linter handles regex.
+      </p>
+    </div>
+  </section>
+
+  <!-- INSTALL -->
+  <section id="install">
+    <div class="container">
+      <h2>Install</h2>
+      <h3>One clone. Pick up on next Claude Code session.</h3>
+
+      <div class="install">
+<span class="comment"># Clone into your Claude Code skills directory</span>
+<span class="prompt">$ </span><span class="cmd">git clone https://github.com/kyzdes/agent-docs-architect.git \</span>
+<span class="prompt">    </span><span class="cmd">~/.claude/skills/agent-docs-architect</span>
+      </div>
+
+      <p>
+        Then in Claude Code, invoke <code>/agent-docs-architect</code> — or describe the problem in plain language.
+        The skill triggers on phrases like
+        <em>"this project is too big for the agent's context"</em>,
+        <em>"decompose this project for AI"</em>,
+        <em>"агенты теряются в коде"</em>, or considering RAG / LightRAG for source-code documentation.
+      </p>
+
+      <p style="margin-top:18px">
+        The skill walks five phases: <strong>Discover</strong> (survey the repo),
+        <strong>Decompose</strong> (propose domain list, you confirm),
+        <strong>Document</strong> (generate docs; parallel subagents for ≥5 domains),
+        <strong>Sustain</strong> (install CI gate + instructions),
+        <strong>Verify</strong> (trace two real questions through the docs to catch gaps).
+      </p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section>
+    <div class="container">
+      <h2>FAQ</h2>
+      <h3>What this skill is not.</h3>
+
+      <div class="faq">
+
+        <details>
+          <summary>Is this a vector RAG / embedding system?</summary>
+          <p>
+            No. RAG works for static documents; source code shifts faster than you can reindex, and "semantically
+            similar" code is often the trap. This skill produces small static docs with predictable structure that
+            an agent reads selectively, plus a CI gate that keeps them fresh.
+          </p>
+        </details>
+
+        <details>
+          <summary>How does this differ from the <code>context-map</code> skill?</summary>
+          <p>
+            <code>context-map</code> is project <strong>memory</strong> — decisions, known issues, gotchas-as-history,
+            agent-conflict protocol. <code>agent-docs-architect</code> is architectural <strong>navigation</strong> —
+            domain decomposition, entry points, file maps, neighbors. They coexist; the skill detects an existing
+            <code>context-map-*/</code> folder and cross-references it from <code>MAP.md</code> rather than overwriting.
+          </p>
+        </details>
+
+        <details>
+          <summary>Will this work on my non-Python / non-FastAPI / non-Next.js stack?</summary>
+          <p>
+            Yes. Phase 1 (Discover) inspects whatever package manifests it finds (Cargo, go.mod, mix.exs, Gemfile,
+            pom.xml, …) and adapts. The decomposition and the doc structure are language-agnostic — only the
+            heuristics for "entry points" specialize.
+          </p>
+        </details>
+
+        <details>
+          <summary>What about human onboarding docs?</summary>
+          <p>
+            Out of scope. The target reader is an LLM agent — that changes everything about tone and structure
+            (terse, predictable, table-heavy). For humans, generate a separate <code>docs/architecture.md</code>
+            with diagrams. This skill won't pretend to do both.
+          </p>
+        </details>
+
+        <details>
+          <summary>Does it edit my <code>CLAUDE.md</code> or <code>settings.json</code> automatically?</summary>
+          <p>
+            Never silently. Every write to <code>CLAUDE.md</code>, <code>settings.json</code>,
+            <code>.gitignore</code>, or <code>package.json</code> goes through a visible diff and explicit user
+            approval. Even the CI gate workflow file is shown as a diff before being written.
+          </p>
+        </details>
+
+        <details>
+          <summary>What if I just don't want the CI gate?</summary>
+          <p>
+            Skip Policy C; the skill works with Policy A alone (instructions only). You'll lose the
+            ≥99% coverage and end up around ~60% — but for some teams that's fine, especially in early-stage
+            projects where the docs are changing more than the code.
+          </p>
+        </details>
+
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="container row">
+    <div>Built for repos that outgrew a single context window.</div>
+    <div>
+      <a href="https://github.com/kyzdes/agent-docs-architect">GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/kyzdes/agent-docs-architect/blob/main/LICENSE">MIT</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/kyzdes/agent-docs-architect/issues">Issues</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
