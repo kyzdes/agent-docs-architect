@@ -1,0 +1,7 @@
+{
+  "name": "agent-docs-architect",
+  "description": "Decompose a complex codebase into layered, agent-readable docs — a top-level architecture map, per-domain deep docs, and distributed CLAUDE.md files — and install a CI gate that keeps them fresh. Three policies, parallel subagent dispatch.",
+  "author": {
+    "name": "kyzdes"
+  }
+}

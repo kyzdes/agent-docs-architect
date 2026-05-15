@@ -61,21 +61,21 @@ Wall-clock for an 18-domain project: ~5–15 minutes instead of ~60–120 minute
 
 ## Install (Claude Code)
 
-Clone into your skills directory:
+Via the [kyzdes/claude-skills](https://github.com/kyzdes/claude-skills) marketplace:
 
-```bash
-cd ~/.claude/skills
-git clone https://github.com/kyzdes/agent-docs-architect.git
+```
+/plugin marketplace add kyzdes/claude-skills
+/plugin install agent-docs-architect@claude-skills
 ```
 
-Or symlink from somewhere else:
+Or, if you don't want the rest of the marketplace, add this single plugin directly:
 
-```bash
-git clone https://github.com/kyzdes/agent-docs-architect.git ~/code/agent-docs-architect
-ln -s ~/code/agent-docs-architect ~/.claude/skills/agent-docs-architect
+```
+/plugin marketplace add kyzdes/agent-docs-architect
+/plugin install agent-docs-architect
 ```
 
-Claude Code discovers skills on next session start. Invoke with `/agent-docs-architect` or by asking Claude to decompose your project.
+Claude Code reloads skills on next session start. Invoke with `/agent-docs-architect` or by asking Claude to decompose your project.
 
 ## Use
 
@@ -112,22 +112,25 @@ Both are complementary. The skill detects an existing `context-map-*/` folder an
 
 ```
 agent-docs-architect/
-├── SKILL.md                              # entry point (328 lines)
-├── README.md                             # this file
-├── LICENSE                               # MIT
-├── references/
-│   ├── map-template.md
-│   ├── domain-doc-template.md
-│   ├── cross-cutting-template.md
-│   ├── distributed-claude-md-template.md
-│   ├── root-claude-md-stanza.md
-│   ├── maintenance-rules.md              # update / audit / add-domain mechanics
-│   ├── hooks-setup.md                    # Policy B (Stop-hook reminder)
-│   ├── ci-gate-setup.md                  # Policy C (CI + pre-commit, default)
-│   └── subagent-orchestration.md         # master prompts + tech-lead checklist
-└── scripts/
-    ├── check_agent_docs_freshness.py     # CI/pre-commit gate (zero deps)
-    └── lint_docs.py                      # tech-lead linter (zero deps)
+├── .claude-plugin/plugin.json
+├── README.md
+├── LICENSE
+└── skills/
+    └── agent-docs-architect/
+        ├── SKILL.md                              # entry point (328 lines)
+        ├── references/
+        │   ├── map-template.md
+        │   ├── domain-doc-template.md
+        │   ├── cross-cutting-template.md
+        │   ├── distributed-claude-md-template.md
+        │   ├── root-claude-md-stanza.md
+        │   ├── maintenance-rules.md              # update / audit / add-domain mechanics
+        │   ├── hooks-setup.md                    # Policy B (Stop-hook reminder)
+        │   ├── ci-gate-setup.md                  # Policy C (CI + pre-commit, default)
+        │   └── subagent-orchestration.md         # master prompts + tech-lead checklist
+        └── scripts/
+            ├── check_agent_docs_freshness.py     # CI/pre-commit gate (zero deps)
+            └── lint_docs.py                      # tech-lead linter (zero deps)
 ```
 
 ## Failure modes the skill explicitly avoids

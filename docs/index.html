@@ -644,13 +644,20 @@ you're only adding a new <em>agent tool</em> for an existing app — that goes i
   <section id="install">
     <div class="container">
       <h2>Install</h2>
-      <h3>One clone. Pick up on next Claude Code session.</h3>
+      <h3>Two slash commands. Pick up on next Claude Code session.</h3>
 
       <div class="install">
-<span class="comment"># Clone into your Claude Code skills directory</span>
-<span class="prompt">$ </span><span class="cmd">git clone https://github.com/kyzdes/agent-docs-architect.git \</span>
-<span class="prompt">    </span><span class="cmd">~/.claude/skills/agent-docs-architect</span>
+<span class="comment"># Inside Claude Code:</span>
+<span class="prompt">/ </span><span class="cmd">plugin marketplace add kyzdes/claude-skills</span>
+<span class="prompt">/ </span><span class="cmd">plugin install agent-docs-architect@claude-skills</span>
       </div>
+
+      <p style="color:var(--fg-muted);font-size:14.5px">
+        Or, to add just this plugin without the rest of the
+        <a href="https://github.com/kyzdes/claude-skills">kyzdes/claude-skills</a> marketplace:
+        <code>/plugin marketplace add kyzdes/agent-docs-architect</code> then
+        <code>/plugin install agent-docs-architect</code>.
+      </p>
 
       <p>
         Then in Claude Code, invoke <code>/agent-docs-architect</code> — or describe the problem in plain language.
